@@ -1,0 +1,59 @@
+name: Publish Medieval Battles
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '16.zip'
+      - '.github/workflows/publish-game.yml'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Export game with Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s 16.zip || { echo "::error::Upload 16.zip to the repository root"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/game" "$RUNNER_TEMP/site"
+          unzip -q 16.zip -d "$RUNNER_TEMP/game"
+          cd "$RUNNER_TEMP/game/medieval_battle"
+          release=4.7.2-stable
+          prefix="https://github.com/godotengine/godot-builds/releases/download/$release/Godot_v$release"
+          curl -fLsS --retry 3 "${prefix}_linux.x86_64.zip" -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/editor"
+          godot="$RUNNER_TEMP/editor/Godot_v${release}_linux.x86_64"
+          chmod +x "$godot"
+          curl -fLsS --retry 3 "${prefix}_export_templates.tpz" -o "$RUNNER_TEMP/templates.zip"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -jq "$RUNNER_TEMP/templates.zip" 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          cat > export_presets.cfg <<'PRESET'
+          [preset.0]
+          name="Web"
+          platform="Web"
+          runnable=true
+          export_filter="all_resources"
+          [preset.0.options]
+          variant/thread_support=false
+          variant/extensions_support=false
+          PRESET
+          "$godot" --headless --editor --import
+          "$godot" --headless --export-release Web "$RUNNER_TEMP/site/index.html"
+          for ext in html js wasm pck; do test -s "$RUNNER_TEMP/site/index.$ext"; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
