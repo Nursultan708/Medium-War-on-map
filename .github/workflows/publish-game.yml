@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '16.zip'
+      - '16-github.zip'
       - '.github/workflows/publish-game.yml'
 permissions:
   contents: read
@@ -26,10 +26,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s 16.zip || { echo "::error::Upload 16.zip to the repository root"; exit 1; }
+          test -s 16-github.zip || { echo "::error::Upload 16-github.zip to the repository root"; exit 1; }
           mkdir -p "$RUNNER_TEMP/game" "$RUNNER_TEMP/site"
-          unzip -q 16.zip -d "$RUNNER_TEMP/game"
-          cd "$RUNNER_TEMP/game/medieval_battle"
+          unzip -q 16-github.zip -d "$RUNNER_TEMP/game"
+          cd "$RUNNER_TEMP/game"
           release=4.7.2-stable
           prefix="https://github.com/godotengine/godot-builds/releases/download/$release/Godot_v$release"
           curl -fLsS --retry 3 "${prefix}_linux.x86_64.zip" -o "$RUNNER_TEMP/editor.zip"
